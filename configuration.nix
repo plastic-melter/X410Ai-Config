@@ -122,9 +122,6 @@ nixpkgs.config = {
   allowInsecure = false;
   allowUnfree = true;
   allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
-    "brscan4"                 # Brother MFC-L2820DW scanner driver
-    "brscan4-etc-files"       # ^ dep
-    "brother-udev-rule-type1" # ^ dep
     "grayjay"                 # multi-plaform video client from FULU
     "grayjay-frontend"        # ^ dep
     "grayjay-libcurlshim"     # ^ dep
@@ -160,7 +157,7 @@ boot = {
         menuentry "Poweroff" --class shutdown { halt }
       '';
     };
-    timeout = 2;
+    timeout = 1;
   };
   #extraModulePackages = [ config.boot.kernelPackages.kvmfr ]; # Looking Glass / VM KVMFR
   extraModulePackages = [ kvmfr2 ]; # Temporary patch
@@ -352,7 +349,7 @@ i18n = {
     enable = true;
     type = "fcitx5";
     fcitx5.addons = with pkgs; [
-      #fcitx5-mozc
+      fcitx5-mozc
       fcitx5-gtk
     ];
     fcitx5.waylandFrontend = true;
@@ -417,7 +414,7 @@ hardware = {
         destination = "/etc/sane.d/airscan.conf";
         text = ''
           [devices]
-          "Brother MFC" = http://192.168.1.16/eSCL, escl
+          "Brother MFC" = http://192.168.1.39/eSCL, escl
   
           [options]
           discovery = disable
@@ -428,7 +425,7 @@ hardware = {
   printers = {
     ensurePrinters = [{
       name = "BrotherMFC";
-      deviceUri = "socket://192.168.1.39:9100";
+      deviceUri = "ipp://192.168.1.39/ipp/print";
       model = "everywhere";
       ppdOptions = { PageSize = "Letter"; };
     }];
@@ -598,7 +595,6 @@ services = {
   timesyncd.enable = true; # syncs clock to NTP servers over internet
   printing = {
     enable = true; # enable CUPS for using printers
-    drivers = [ pkgs.brlaser ]; # Brother MFC printer-scanner
   };
   openssh = {
     enable = true; # enable SSH
@@ -988,6 +984,7 @@ environment.systemPackages = (with pkgs; [
   nixos-option # query NixOS module options
   ntfs3g # allows to read/write NTFS
   p7zip # 7z/rar/zip compression tool
+  psmisc # provides fuser, killall, pstree, ...
   powertop # diagnose and optimize power consumption
   ranger # TUI file browser
   rpiboot # tool to boot Pis over USB

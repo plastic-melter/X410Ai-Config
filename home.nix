@@ -174,6 +174,8 @@ xdg.configFile = {
       color_scheme_path=/home/joe/.config/qt6ct/colors/wal.conf
     '';
   };
+  # Make KDE apps use color scheme
+  "kdeglobals".source = "${pkgs.catppuccin-kde}/share/color-schemes/CatppuccinFrappeBlue.colors";
   "qt5ct/colors/wal.conf".text = let p = palette; in ''
     [ColorScheme]
     active_colors=#ff${p.TEXT}, #ff${p.SURFACE}, #ff${p.SURFACE}, #ff${p.SURFACE}, #ff${p.BG}, #ff${p.BORDER}, #ff${p.TEXT}, #ff${p.TEXT}, #ff${p.TEXT}, #ff${p.BG_ALT}, #ff${p.BG}, #ff${p.BG}, #ff${p.ACCENT}, #ff${p.BG}, #ff${p.ACCENT}, #ff${p.TEXT_DIM}, #ff${p.SURFACE}, #ff${p.BG}, #ff${p.SURFACE}, #ff${p.TEXT}, #ff${p.TEXT_DIM}
@@ -333,6 +335,7 @@ services = {
   network-manager-applet.enable = true;
   playerctld.enable = true;
   syncthing.enable = true;
+  easyeffects.enable = true;
 };
 
 # ============================================
@@ -392,19 +395,6 @@ systemd.user = {
           '';
         in "${script}";
       };
-    };
-
-    fcitx5 = {
-      Unit = {
-        Description = "Fcitx5 input method";
-        PartOf = [ "graphical-session.target" ];
-        After = [ "graphical-session.target" ];
-      };
-      Service = {
-        ExecStart = "${pkgs.fcitx5}/bin/fcitx5";
-        Restart = "on-failure";
-      };
-      Install.WantedBy = [ "graphical-session.target" ];
     };
 
     homeclean = {
@@ -611,6 +601,7 @@ home.packages = with pkgs; [
   arduino-cli # CLI arduino tools
   audacious # music player
   bolt-launcher # OSRS RuneLite launcher
+  chromium # backup browser
   drawio # flowchart/diagram tool
   firefox # to be replaced soon
   foliate # epub reader
@@ -620,7 +611,7 @@ home.packages = with pkgs; [
   kdePackages.kdenlive # video editing suite
   kicad # open-source IDE for PCB design
   libreoffice # office app suite
-  #moonlight-qt # desktop steaming / remote access BUILD BROKEN 2026-08-13
+  moonlight-qt # desktop steaming / remote access BUILD BROKEN 2026-08-13
   mpc # CLI to control MPD
   mpv # simple video player
   obsidian # cross-platform notes program
@@ -694,7 +685,7 @@ home.packages = with pkgs; [
   nwg-look # GUI theme/config tool
   nwg-menu # basically a start menu
   nwg-panel # like a settings panel with sliders etc.
-  #pywal # generate color palette from an image
+  pywal # generate color palette from an image
   swaybg # set desktop wallpaper; hyprpaper not work w/ wayfire
   waybar # wayland status bar
   waypaper # wallpaper manager GUI
