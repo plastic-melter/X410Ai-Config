@@ -10,7 +10,7 @@ let
     (builtins.attrValues palette)
     (builtins.readFile path);
 
-  # LLM convenience launcher (CPU; dGPU is reserved for VMs)
+  # LLM convenience launcher (CPU! Might switch to dGPU or eGPU at some point)
   llama-up = pkgs.writeShellScriptBin "llama-up" ''
     MODEL="$HOME/Desktop/AI/models/$(ls ~/Desktop/AI/models | ${pkgs.fzf}/bin/fzf)"
     exec ${pkgs.llama-cpp}/bin/llama-server \
@@ -315,9 +315,10 @@ services = {
   blueman-applet.enable = true;
   cliphist.enable = true;
   dunst.enable = true;
+  easyeffects.enable = true;
   gnome-keyring = {
     enable = true;
-    components = [ "secrets" "ssh" ];
+    components = [ "secrets" ];
   };
   hypridle.enable = true;
   mpd = {
@@ -335,7 +336,7 @@ services = {
   network-manager-applet.enable = true;
   playerctld.enable = true;
   syncthing.enable = true;
-  easyeffects.enable = true;
+  udiskie.enable = true;
 };
 
 # ============================================
@@ -410,12 +411,6 @@ systemd.user = {
       Install.WantedBy = [ "graphical-session.target" ];
     };
 
-    udiskie = {
-      Unit.Description = "udiskie automounter";
-      Service.ExecStart = "${pkgs.udiskie}/bin/udiskie --smart-tray";
-      Install.WantedBy = [ "default.target" ];
-    };
-
     waypaper-restore = {
       Unit = {
         Description = "Restore wallpaper";
@@ -468,17 +463,16 @@ home.sessionVariables = {
   GI_TYPELIB_PATH = "/run/current-system/sw/lib/girepository-1.0";
   EDITOR = "nvim";
   VISUAL = "nvim";
-  SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/keyring/ssh";
+  SSH_AUTH_SOCK = "$XDG_RUNTIME_DIR/gcr/ssh";
 };
 
 systemd.user.sessionVariables = {
   QT_QPA_PLATFORMTHEME = "qt5ct";
   XDG_ICON_FALLBACK = "/etc/nixos/dotfiles/images/blankicon.png";
-  QT_QPA_PLATFORM = "wayland";
-  SDL_VIDEODRIVER = "wayland";
+  QT_QPA_PLATFORM = "wayland;xcb";
+  SDL_VIDEODRIVER = "wayland;x11";
   XDG_SESSION_TYPE = "wayland";
   GTK_USE_PORTAL = "0";
-  LIBINPUT_ATTR_TRACKPOINT_ACCEL = "0.5";
 };
 
 # ============================================
@@ -582,10 +576,10 @@ xdg.mimeApps = {
     "text/markdown" = [ "nvim-wezterm.desktop" ];
     "application/json" = [ "nvim-wezterm.desktop" ];
     "application/x-shellscript" = [ "nvim-wezterm.desktop" ];
-    "x-scheme-handler/http"     = "firefox-personal.desktop";
-    "x-scheme-handler/https"    = "firefox-personal.desktop";
-    "x-scheme-handler/about"    = "firefox-personal.desktop";
-    "x-scheme-handler/unknown"  = "firefox-personal.desktop";
+    "x-scheme-handler/http"     = "firefox.desktop";
+    "x-scheme-handler/https"    = "firefox.desktop";
+    "x-scheme-handler/about"    = "firefox.desktop";
+    "x-scheme-handler/unknown"  = "firefox.desktop";
   };
 };
 
@@ -615,7 +609,6 @@ home.packages = with pkgs; [
   mpc # CLI to control MPD
   mpv # simple video player
   obsidian # cross-platform notes program
-  obs-studio-plugins.obs-vkcapture # speedier vulkan screen recording
   openscad # text-based 3D parametric model compiler (CAD)
   picoscope # pocket oscilloscope
   platformio # arduino TUI + utils
@@ -635,17 +628,14 @@ home.packages = with pkgs; [
   bluetooth_battery # fetch info form BT devices
   cdrdao # burn CDs
   cdrkit # burn CDs
-  cliphist # wayland clipboard history manager
   fastfetch # quickly fetch general system info
   fd # better file finding
   ffmpeg # video re-encoding CLI
   fzf # fuzzy finder: useful for yazi, llama, etc.
-  gnome-bluetooth # GUI for bluetooth devices
   imagemagick # image editing CLI
   imv # image viewer
   jq # JSON preview in TUI file manager
   mission-center # system monitoring GUI
-  networkmanagerapplet # nm-applet tray utility
   nsxiv # image viewer, more features than imv
   opustags # view and edit OPUS metadata
   pavucontrol # audio control GUI
@@ -662,19 +652,14 @@ home.packages = with pkgs; [
   yt-dlp # youtube downloader
 
   # WAYLAND, HYPRLAND, RICE
-  adwaita-qt # Qt5 Adwaita-Dark
-  adwaita-qt6 # Qt6 Adwaita-Dark
   awww # swww got renamed upstream (wayland desktop background)
   eww # widgets and stuff
-  gammastep # screen dimmer
   grim # grab images from wayland compositors
   gsettings-desktop-schemas # check on GTK stuff
   hyprdim # dims inactive windows
-  hypridle # auto idle screen lock, suspend, etc
   hyprland-workspaces # workspace integration for bars
   hyprlock # session locker
   hyprnome # GNOME-like workspace switching logic
-  hyprpaper # wallpaper util
   hyprpicker # color picker tool
   hyprshot # screenshot util
   nwg-clipman # clipboard manager for wayland
@@ -686,8 +671,6 @@ home.packages = with pkgs; [
   nwg-menu # basically a start menu
   nwg-panel # like a settings panel with sliders etc.
   pywal # generate color palette from an image
-  swaybg # set desktop wallpaper; hyprpaper not work w/ wayfire
-  waybar # wayland status bar
   waypaper # wallpaper manager GUI
   wdisplays # wayland display settings GUI
   wev # identify keystrokes in wayland
@@ -710,7 +693,6 @@ home.packages = with pkgs; [
   winetricks # install DLLs/etc into wine prefixes
 
   # PROGRAMMING
-  rpiboot # flash RPi EEPROM over USB
   rpi-imager # convenient GUI to flash RPi OSes
   (python3.withPackages (ps: with ps; [
     matplotlib # self-explanatory

@@ -60,7 +60,7 @@
 ;; runs powerinfo.py and emits ready-to-render yuck (styled sections)
 (defpoll powerinfo :interval "5s"
                    :initial "(label :class \"pi-meta\" :xalign 0 :text \"loading power overview…\")"
-  "/etc/nixos/dotfiles/scripts/powerinfo-eww")
+  "/etc/nixos/dotfiles/eww/scripts/powerinfo-eww")
 
 ;; ─── layout helpers ──────────────────────────────────────────────────────
 

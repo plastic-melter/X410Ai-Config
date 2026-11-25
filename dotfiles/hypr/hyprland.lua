@@ -163,8 +163,8 @@ hl.window_rule({ match = { class = "waypaper" },                      size = { 9
 -- Setup stuff
 -------------------------------
 
--- X210Ai internal display
-hl.monitor({ output = "eDP-1", mode = "2560x1600@165", position = "0x0", scale = 1 })
+-- P14sG6 (X410Ai) internal display
+hl.monitor({ output = "eDP-1", mode = "3072x1920@120", position = "0x0", scale = 1 })
 -- 2560x1600 120Hz travel monitor
 hl.monitor({ output = "desc:XRJ HQ160", mode = "2560x1600@120", position = "auto", scale = 1 })
 -- LG C2 OLED
@@ -192,8 +192,6 @@ hl.bind(mod .. " + R",              hl.dsp.exec_cmd("nwg-drawer -ovl"))
 hl.bind(mod .. " + SHIFT + L",      hl.dsp.exec_cmd(scripts .. "/lock.sh"))
 hl.bind(mod .. " + SHIFT + C",      hl.dsp.exec_cmd("kcolorchooser"))
 hl.bind(mod .. " + E",              hl.dsp.exec_cmd("thunar"))
-hl.bind(mod .. " + Q",              hl.dsp.exec_cmd("ags toggle panel"))
-hl.bind(mod .. " + H",              hl.dsp.exec_cmd("ags toggle help"))
 
 -- Commands
 hl.bind(mod .. " + SHIFT + Q",     hl.dsp.window.close())
@@ -299,7 +297,6 @@ hl.bind("XF86AudioPlay",           hl.dsp.exec_cmd("playerctl play-pause"), { lo
 -- Misc
 hl.bind(mod .. " + X", hl.dsp.exec_cmd("if systemctl --user is-active --quiet waybar; then systemctl --user stop waybar; else systemctl --user start waybar; fi"))
 hl.bind("XF86Display",             hl.dsp.exec_cmd(scripts .. "/screenres.sh"))
-hl.bind("XF86LinkPhone",           hl.dsp.exec_cmd(scripts .. "/p14sg6-120hz.sh"))
 hl.bind("XF86WLAN",                hl.dsp.exec_cmd(scripts .. "/XF86WLAN.sh"))
 hl.bind("XF86Favorites",           hl.dsp.exec_cmd("nwg-drawer -is 94 -ovl -c 6 -lang ja"))
 hl.bind("Cancel",                  hl.dsp.exec_cmd("wlogout"))

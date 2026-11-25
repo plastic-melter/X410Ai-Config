@@ -23,7 +23,7 @@ mv /home/joe/*.flv /home/joe/Videos 2>/dev/null
 mv /home/joe/*.FLV /home/joe/Videos 2>/dev/null
 
 # Documents
-mv /home/joe/*.gcode /home/joe/3DP_Godes 2>/dev/null
+mv /home/joe/*.gcode /home/joe/3DP_Gcodes 2>/dev/null
 mv /home/joe/*.GCODE /home/joe/3DP_Gcodes 2>/dev/null
 mv /home/joe/*.stl /home/joe/3DP_Models 2>/dev/null
 mv /home/joe/*.STL /home/joe/3DP_Models 2>/dev/null
@@ -36,4 +36,4 @@ rm /home/joe/th*cfg 2>/dev/null
 rm /home/joe/score*dat 2>/dev/null
 
 # Garbage collection
-'\rm ~/.local/share/Trash/files/yazi-cwd*' 
+command rm ~/.local/share/Trash/files/yazi-cwd*

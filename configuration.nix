@@ -104,23 +104,19 @@ nix = {
   package = pkgs.nixVersions.latest;
   extraOptions = "experimental-features = nix-command flakes";
   settings = {
-    trusted-users = [ "root" "joe" ];
+    trusted-users = [ "root" ];
     extra-substituters = [
-      "https://cache.nixos.org"
       "https://nix-community.cachix.org"
     ];
     require-sigs = true;
     extra-trusted-public-keys = [
-      "cache.nixos.org-1:6NCHdD59X431o0gWypbMrAURkbJ16ZPMQFGspcDShjY="
       "nix-community.cachix.org-1:mB9FSh9qf2dCimDSUo8Zy7bkq5CX+/rkCWyvRCYg3Fs="
     ];
   };
 };
 
 nixpkgs.config = {
-  allowBroken = false;
-  allowInsecure = false;
-  allowUnfree = true;
+  allowUnfree = false;
   allowUnfreePredicate = pkg: builtins.elem (lib.getName pkg) [
     "grayjay"                 # multi-plaform video client from FULU
     "grayjay-frontend"        # ^ dep
@@ -146,7 +142,6 @@ boot = {
       device = "nodev";
       efiSupport = true;
       useOSProber = true;
-      enableCryptodisk = true;
       configurationLimit = 20;
       default = "saved"; # default to last-used boot entry
       gfxmodeEfi = "2880x1800,1920x1200,auto"; # first mode the panel supports wins
@@ -159,13 +154,11 @@ boot = {
     };
     timeout = 1;
   };
-  #extraModulePackages = [ config.boot.kernelPackages.kvmfr ]; # Looking Glass / VM KVMFR
   extraModulePackages = [ kvmfr2 ]; # Temporary patch
   initrd.kernelModules = [ "kvmfr" ]; # Looking Glass / VM KVMFR
+  initrd.luks.devices."root".allowDiscards = true; # Need this for fstrim to actually do any cleanup
   kernelModules = [ 
     "ntsync" # CoD WaW performance
-    "uinput" # B0XX native USB
-    "kvm-intel" # enables hardware-accelerated virtualization (VMX)
     "vfio" # VFIO subsystem: allows QEMU to access hardware directly
     "vfio_iommu_type1" # IOMMU backend for VFIO: handles addr trans/isolation between VM and hardware
     "vfio_pci" # allows binding specific PCI devices (ex: GPU) to VFIO driver isntead of host driver
@@ -183,7 +176,6 @@ boot = {
     #"pcie_aspm=force" # force ASPM on all links (old config had it misspelled "pci_aspm", so it never applied)
   ] ++ lib.optional canHibernate "resume_offset=${toString resumeOffset}";
   resumeDevice = lib.mkIf canHibernate config.fileSystems."/".device; # swapfile lives on root fs
-  kernel.sysctl."net.ipv4.ip_forward" = 1; # IP forwarding
   extraModprobeConfig = ''
     options cfg80211 ieee80211_regdom=US
     options kvmfr static_size_mb=256
@@ -192,7 +184,6 @@ boot = {
   # cfg...         = resolve JP/US IR flag mismatch
   # kvmfr...       = set memory size for video stuff: 128M=4k SDR, 256M=4k HDR, etc
   # ...fan_control = enable writing /proc/acpi/ibm/fan (thinkfan)
-  initrd.availableKernelModules = [ "usb_storage" ];
 };
 
 swapDevices = [{
@@ -231,6 +222,7 @@ systemd.tmpfiles.rules = [
   "z /sys/devices/system/cpu/cpu*/cpufreq/energy_performance_preference 0664 root bodo -"
   "f /dev/shm/looking-glass 0660 joe kvm -"
   # ^ Looking Glass setup
+  "z /sys/class/leds/platform::micmute/brightness 0664 root bodo -"
 ];
 
 systemd.services = {
@@ -248,6 +240,7 @@ systemd.services = {
       Type = "oneshot";
       ExecStartPre = "${pkgs.coreutils}/bin/sleep 0.5";
       ExecStart = "${pkgs.usbutils}/bin/usbreset 17ef:6009";
+      #ExecPostStart = "...";
     };
   };
 
@@ -266,15 +259,8 @@ systemd.services = {
     };
   };
 
-# Save the trouble of running 'virsh netstart default' each time:
-  libvirtd.postStart = ''
-    sleep 2
-    virsh net-start default || true
-    virsh net-autostart default || true
-  '';
-
-  # Read energy_uj as root and present a user-readable average over 2sec
-  # This allows for estimating CPU PkgWatt in userspace w/o enabling Platypus vulnerability
+  # Read energy_uj as root and present a user-readable average over 2sec...
+  # ...This allows for estimating CPU PkgWatt in userspace w/o enabling Platypus vulnerability
   rapl-watts = {
     wantedBy = [ "multi-user.target" ];
     serviceConfig = { Restart = "always"; RestartSec = 2; };
@@ -366,7 +352,8 @@ console = {
 # ============================================
 
 hardware = {
-  nvidia = { # NOTE: we are not using PRIME, nor finegrained PM, as vfio-pci owns the GPU
+  cpu.intel.npu.enable = true;
+  nvidia = { # PRIME works great on P14sG6; can hot-switch the dGPU to VFIO for VMs any time in userspace
     modesetting.enable = true;
     open = true;
     nvidiaSettings = true;
@@ -377,7 +364,6 @@ hardware = {
     prime = {
       offload = {
         enable = true;
-        enableOffloadCmd = true;
       };
       intelBusId  = "PCI:0:2:0";
       nvidiaBusId = "PCI:1:0:0";
@@ -399,7 +385,7 @@ hardware = {
     powerOnBoot = false;
   };
   enableRedistributableFirmware = true;
-  trackpoint = { # built-in TrackPoint
+  trackpoint = { # built-in TrackPoint; not used on X410Ai currently
     emulateWheel = true;
     speed = 97;
     sensitivity = 128;
@@ -452,26 +438,23 @@ security = {
       });
     '';
   };
-  sudo.enable = false;
+  sudo.enable = false; # doas is more modern
   doas = {
     enable = true;
     extraRules = [
+      # One password entry per shell, expires every 5 minutes
       {
-        users = [ "joe" ];
-        persist = true; # password once per tty, then cached ~5 min
+        groups = [ "wheel" ];
         keepEnv = true;
+        persist = true;
+        setEnv = [ "-XDG_CACHE_HOME" "-XDG_CONFIG_HOME" "-XDG_DATA_HOME" "-XDG_STATE_HOME" ];
       }
+      # Waybar module: apply power settings on click, w/o prompting for root pw
       {
         users = [ "joe" ];
         noPass = true;
         cmd = "${powerToggleApply}";
-        args = [ ]; # and only with no arguments
-      }
-      {
-        groups   = [ "wheel" ];
-        keepEnv  = true;
-        persist  = true;
-        setEnv   = [ "-XDG_CACHE_HOME" "-XDG_CONFIG_HOME" "-XDG_DATA_HOME" "-XDG_STATE_HOME" ];
+        args = [ ]; # must stay last!
       }
     ];
   };
@@ -521,14 +504,6 @@ services = {
   # Input
   libinput = {
     enable = true;
-    touchpad = { 
-      disableWhileTyping = true;
-      naturalScrolling = true;
-    };
-    mouse = {
-     accelProfile = "flat";
-     accelSpeed = "0.0";
-    };
   };
   joycond.enable = true; # Switch controller
   keyd = {
@@ -557,10 +532,13 @@ services = {
     };
   };
 
+  # GNOME keyring
+  gnome.gcr-ssh-agent.enable = true;
+
   # Local AI
   ollama = {
     enable = true;
-    package = pkgs.ollama-cpu; # dGPU is reserved for VMs
+    package = pkgs.ollama-cpu; # ...run on CPU with 96GB RAM for now... 8GB VRAM on the dGPU isn't much
   };
 
   # Audio
@@ -574,16 +552,11 @@ services = {
     pulse.enable = true;
     wireplumber = {
       enable = true;
-      configPackages = [
-        (pkgs.writeTextDir "share/wireplumber/bluetooth.lua.d/51-bluez-config.lua" ''
-          bluez_monitor.properties = {
-            ["bluez5.enable-sbc-xq"] = true,
-            ["bluez5.enable-msbc"] = true,
-            ["bluez5.enable-hw-volume"] = true,
-            ["bluez5.headset-roles"] = "[]"
-          }
-        '')
-      ];
+      extraConfig."51-bluez"."monitor.bluez.properties" = {
+        "bluez5.enable-sbc-xq" = true;
+        "bluez5.enable-msbc" = true;
+        "bluez5.enable-hw-volume" = true;
+      };
     };
   };
 
@@ -592,7 +565,6 @@ services = {
   fstrim.enable = true; # periodic SSD/NVMe trim for health
   fwupd.enable = true; # firmware updates via LVFS
   journald.settings.Journal.Storage = "persistent"; # persistent journald for troubleshooting things that cause system crashes
-  timesyncd.enable = true; # syncs clock to NTP servers over internet
   printing = {
     enable = true; # enable CUPS for using printers
   };
@@ -651,18 +623,6 @@ services = {
     ];
   };
 
-  # USB Device Rules
-  # udev package for KVMFR (for Looking Glass)
-  udev.packages = lib.singleton (pkgs.writeTextFile
-    { 
-      name = "kvmfr";
-      text = ''
-        SUBSYSTEM=="kvmfr", GROUP="kvm", MODE="0660", TAG+="uaccess"
-      '';
-      destination = "/etc/udev/rules.d/70-kvmfr.rules";
-    }
-  );
-
   udev.extraRules = ''
 
     # Make Hyprland use the iGPU, ensuring the dGPU can be scooped up for VM use
@@ -709,7 +669,7 @@ services = {
   avahi = {
     enable = true;
     nssmdns4 = true;
-    openFirewall = true; # enable briefly only for printer discovery on LAN
+    openFirewall = false; # !!! enable briefly only for printer discovery on LAN !!!
   };
 };
 
@@ -725,7 +685,6 @@ virtualisation.libvirtd = {
   onShutdown = "shutdown"; # ACPI-shutdown guests cleanly instead of suspending
   qemu = {
     package = pkgs.qemu_kvm;
-    runAsRoot = true;
     swtpm.enable = true; # TPM for Win11
     vhostUserPackages = [ pkgs.virtiofsd ]; # the virtiofs daemon, for shared folder
     verbatimConfig = ''
@@ -761,28 +720,12 @@ programs = {
       rm = "trash-put"; # system-wide safety
     };
   };
-  git = {
-    enable = true;
-    config.safe.directory = "/etc/nixos";
-  };
   dconf.enable = true;
   seahorse.enable = true;
   gamescope.enable = true;
-  xwayland.enable = true;
   ydotool.enable = true;
   firefox = {
     enable = true;
-    preferences = {
-      # Don't discard tabs under memory pressure
-      #"browser.tabs.unloadOnLowMemory" = false;
-      # Load all tabs at startup, no click-to-load placeholders
-      #"browser.sessionstore.restore_on_demand" = false;
-      # Clamp background-tab timer interval (default 1000msec) to cut idle wakeups
-      #"dom.min_background_timeout_value" = 100000;
-      # Pre-render tabs on hover so switching paints instantly
-      #"browser.tabs.remote.warmup.enabled" = true;
-    };
-    preferencesStatus = "user";
   };
   nix-ld = {
     enable = true; # run things that expect FHS paths
@@ -844,15 +787,11 @@ fonts = {
 
 environment.variables = {
   QT_IM_MODULE = "fcitx";     # https://fcitx-im.org/wiki/Using_Fcitx_5_on_Wayland
-  XMODIFIERS = "@im=fcitx";
   SDL_IM_MODULE = "fcitx";
   GLFW_IM_MODULE = "ibus";
-  QT_QPA_PLATFORMTHEME = "qt5ct";
-  XDG_ICON_FALLBACK = "/etc/nixos/dotfiles/images/blankicon.png";
 };
 
 environment.sessionVariables = {
-  MOZ_ENABLE_WAYLAND = "1"; # firefox wants this
   NIXOS_OZONE_WL = "1"; # make eletron apps run native wayland
   LIBVA_DRIVER_NAME = "iHD"; # VA-API on iGPU
   LIBVIRT_DEFAULT_URI = "qemu:///system";
@@ -896,20 +835,17 @@ users = {
     isNormalUser = true;
     extraGroups = [
       "bodo"      # ...special group for special people
-      "adbusers"  # access to android debug stuff
       "dialout"   # access to serial ports
       "libvirtd"  # access to libvirt VM management
       "kvm"       # looking glass
       "audio"     # access to audio devices
       "video"     # access to video devices
-      "power"     # access to power management
       "scanner"   # access to scanner
       "lp"        # access to scanner
-      "plugdev"   # access to removable/USB devices (rpi flashing etc)
-      "network"   # access to network interface
       "wheel"     # access to sudo
       "input"     # access to input devices
       "uinput"    # access to virtual input devices
+      "ydotool"   # allows user to run ydotool
     ];
     openssh.authorizedKeys.keys = [
     # "ssh-ed69420 ABC67..."
@@ -927,7 +863,6 @@ environment.systemPackages = (with pkgs; [
   # VM stuff
   freerdp # RDP client on host connects to VM NAT
   looking-glass-client # KVM frame relay implementation
-  virt-manager # manage VMs
  
   # Nvidia stuff
   gpu-vm
@@ -953,7 +888,6 @@ environment.systemPackages = (with pkgs; [
   parted # format disks/drives
   pciutils # contains PCI tools like lspci
   pulseaudio # gives pactl for steam
-  udisks2 # for mounting disks from userland
 
   # UTILS
   bc # calculations
@@ -975,7 +909,6 @@ environment.systemPackages = (with pkgs; [
   iotop # view disk usage/processes
   kdePackages.audex # CD ripper for videos
   keyd # key remapping daemon at evdev level
-  killall # allows for killing processes by name
   libinput # hyprland pulls libinput, but this gives CLI tools
   lsof # shows which processes have files/devices open
   moreutils # useful UNIX tools: ts, sponge, vidir, etc.
@@ -987,7 +920,6 @@ environment.systemPackages = (with pkgs; [
   psmisc # provides fuser, killall, pstree, ...
   powertop # diagnose and optimize power consumption
   ranger # TUI file browser
-  rpiboot # tool to boot Pis over USB
   s-tui # terminal TUI for CPU temp/power/freq
   scanmem # ...for reverse engineering LoT2
   smartmontools # monitor storage systems (ex: SSD health)
@@ -996,9 +928,7 @@ environment.systemPackages = (with pkgs; [
   traceroute # traces network hops
   trash-cli # alias rm -> similar to Recycle Bin
   unzip # extracting .zip files
-  upower # dbus service for power management
   usbutils # handy USB utils like lsusb
-  vim # text editor (note: home.nix has nvim)
   wget # command line network downloader
   woeusb # writes ISO to drives nicer than dd
 

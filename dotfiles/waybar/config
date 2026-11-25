@@ -112,7 +112,7 @@
   "custom/hwpower": {
     "format": "{}",
     "exec": "/etc/nixos/dotfiles/scripts/hwpower.sh",
-    "on-click": "/etc/nixos/dotfiles/scripts/power-toggle.sh",
+    "on-click": "power-toggle",
     "interval": 3
   },
   "custom/refreshrate": {
