@@ -87,6 +87,15 @@ df -h | grep -v 'tmpfs' | grep -v 'efi'
 
 # --- GIT SYNC (only after a successful rebuild) -------------------------------
 echo -e "${PURPLE}Syncing $REPO to GitHub...${NC}"
+
+WP=$REPO/dotfiles/wallpapers
+if [[ -n $(git -C $WP status --porcelain) ]]; then
+  echo -e "${PURPLE}Syncing wallpapers...${NC}"
+  git -C $WP add -A
+  git -C $WP commit -qm "Wallpapers $(date '+%Y-%m-%d')"
+  git -C $WP push -q || echo -e "${PURPLE}Wallpaper push failed - committed locally.${NC}"
+fi
+
 git add -A
 
 if git diff --cached --quiet; then
