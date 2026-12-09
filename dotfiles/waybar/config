@@ -115,15 +115,6 @@
     "on-click": "power-toggle",
     "interval": 3
   },
-  "custom/refreshrate": {
-    "format": "󰍹  {}Hz",
-    "exec": "hyprctl -j monitors | jq -r '.[] | select(.name==\"eDP-1\") | .refreshRate|round'",
-    "interval": "once",
-    "signal": 10,
-    "on-click": "/etc/nixos/dotfiles/scripts/display.zsh hz",
-    "tooltip": true,
-    "tooltip-format": "Left: cycle 60/120/165"
-  },
   "network": {
     "format-wifi": "󰤨",
     "format-ethernet": "󰈀  {ifname}",
@@ -185,7 +176,7 @@
   "custom/cooling": {
     "format": "󰏈  {}",
     "exec": "/etc/nixos/dotfiles/scripts/cooling.sh",
-    "on-click": "/etc/nixos/dotfiles/scripts/cooling.sh toggle & pkill -RTMIN+9 waybar",
+    "on-click": "/etc/nixos/dotfiles/scripts/cooling.sh toggle && pkill -RTMIN+9 waybar",
     "signal": 9,
     "interval": 3
   },

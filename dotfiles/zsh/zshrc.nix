@@ -10,14 +10,9 @@
       yazi "$@" --cwd-file="$tmp"
       IFS= read -r -d "" cwd < "$tmp"
       [ -n "$cwd" ] && [ "$cwd" != "$PWD" ] && builtin cd -- "$cwd"
-      rm -f -- "$tmp"
+      command rm -f -- "$tmp"
     }
   [[ -f "$HOME/.cache/wal/sequences" ]] && (cat "$HOME/.cache/wal/sequences" &)
-  '';
-  envExtra = ''
-    if [[ -z "$__NIXOS_SET_ENVIRONMENT_DONE" ]]; then
-      source /etc/set-environment
-    fi
   '';
   localVariables = {
     EDITOR = "vi";
@@ -46,7 +41,6 @@
     fetch = "fastfetch";
     flashcards = "~/Desktop/wanikani/1to14/flashcard.sh";
     power = "doas python3 /etc/nixos/dotfiles/scripts/powerinfo.py";
-    comfy-egpu = "cd ~/Desktop/AI/ComfyUI && source venv/bin/activate && HSA_OVERRIDE_GFX_VERSION=10.3.0 LD_LIBRARY_PATH=$(nix eval --raw nixpkgs#stdenv.cc.cc.lib)/lib:$(nix eval --raw nixpkgs#zstd.out)/lib python main.py --listen";
     comfy-cpu = "cd ~/Desktop/AI/ComfyUI && source venv/bin/activate && LD_LIBRARY_PATH=$(nix eval --raw nixpkgs#stdenv.cc.cc.lib)/lib:$(nix eval --raw nixpkgs#zstd.out)/lib python main.py --cpu --listen";
     ytdl = "yt-dlp -f bestaudio -x --audio-format opus --audio-quality 0 --embed-thumbnail --embed-metadata --convert-thumbnails jpg --sleep-interval 3 --max-sleep-interval 10 --sleep-requests 1 -i --no-warnings";
   };

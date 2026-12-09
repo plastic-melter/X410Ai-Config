@@ -10,14 +10,54 @@ let
     (builtins.attrValues palette)
     (builtins.readFile path);
 
-  # LLM convenience launcher (CPU! Might switch to dGPU or eGPU at some point)
-  llama-up = pkgs.writeShellScriptBin "llama-up" ''
-    MODEL="$HOME/Desktop/AI/models/$(ls ~/Desktop/AI/models | ${pkgs.fzf}/bin/fzf)"
-    exec ${pkgs.llama-cpp}/bin/llama-server \
-      -m "$MODEL" \
-      -c 16384 -t 14 --load-mode mlock \
-      --host 127.0.0.1 --port 8080
-  '';
+  # LLM launcher: Thunderbolt eGPU only (X410Ai). Refuses to run on CPU, iGPU or the internal dGPU.
+  # Vulkan backend: one free (cached) build that drives NVIDIA/AMD eGPUs.
+  llama-up = pkgs.writeShellApplication {
+    name = "llama-up";
+    runtimeInputs = with pkgs; [ coreutils fzf ];
+    text = ''
+      models="$HOME/Desktop/AI/models"
+      ICD=/run/opengl-driver/share/vulkan/icd.d
+
+      # A Thunderbolt-attached GPU = display-class PCI device (class 0x03xxxx) that the
+      # kernel marks "removable" because it sits behind an external-facing port.
+      egpu=""
+      for d in /sys/bus/pci/devices/*; do
+        [[ $(<"$d/class") == 0x03* ]] || continue
+        [[ -r $d/removable && $(<"$d/removable") == removable ]] || continue
+        egpu=$d; break
+      done
+      if [[ -z $egpu ]]; then
+        echo "llama-up: no Thunderbolt eGPU found; refusing to run on CPU/iGPU/dGPU" >&2
+        exit 1
+      fi
+
+      vid=$(<"$egpu/vendor"); did=$(<"$egpu/device")
+      case $vid in
+        0x10de) icd=nvidia_icd.x86_64.json ;;   # NVIDIA
+        0x1002) icd=radeon_icd.x86_64.json ;;   # AMD (Mesa RADV)
+        *) echo "llama-up: unsupported eGPU vendor $vid" >&2; exit 1 ;;
+      esac
+      echo "llama-up: using eGPU ''${egpu##*/} ($vid:$did)"
+
+      model=$(find "$models" -name '*.gguf' -printf '%P\n' | sort | fzf) || exit 0
+      [[ -n $model ]] || exit 0
+
+      # Only load the eGPU vendor's Vulkan driver, then have Mesa's device-select layer
+      # expose ONLY the eGPU (matters for an NVIDIA eGPU, since the NVIDIA driver also
+      # sees the internal RTX PRO 1000).
+      export VK_DRIVER_FILES="$ICD/$icd"
+      export MESA_VK_DEVICE_SELECT="''${vid#0x}:''${did#0x}!"
+
+      # -ngl all + --fit off: every layer goes to VRAM; if the model doesn't fit, fail
+      # loudly instead of quietly spilling layers onto the CPU.
+      exec ${pkgs.llama-cpp-vulkan}/bin/llama-server \
+        -m "$models/$model" \
+        -ngl all --fit off \
+        -c 16384 \
+        --host 127.0.0.1 --port 8080
+    '';
+  };
 
   # Let GTK use palette colors pulled from wallpaper
   themeDir = "${config.gtk.theme.package}/share/themes/${config.gtk.theme.name}";
@@ -134,7 +174,12 @@ home.file = {
 # ============================================
 # XDG STUFF (mostly ~/.config files)
 # ============================================
-xdg.userDirs.enable = false;
+xdg.userDirs = {
+  enable = true;
+  projects = null;               # HM defaults to ~/Projects, which isn't used
+  setSessionVariables = false;   # match old behavior (file only); also silences an HM warning
+  extraConfig.BACKUP = "${config.home.homeDirectory}/Backups";   # -> XDG_BACKUP_DIR
+};
 xdg.configFile = {
   # Neovim configuration
   "nvim/lua/settings.lua".source = ./dotfiles/neovim/lua/settings.lua;
@@ -224,7 +269,6 @@ programs = {
     settings = {
       user.name = "plastic-melter";
       user.email = "140357149+plastic-melter@users.noreply.github.com";
-      safe.directory = "/etc/nixos";
     };
   };
 
@@ -315,7 +359,7 @@ services = {
   blueman-applet.enable = true;
   cliphist.enable = true;
   dunst.enable = true;
-  easyeffects.enable = true;
+  #easyeffects.enable = true;
   gnome-keyring = {
     enable = true;
     components = [ "secrets" ];
@@ -470,7 +514,7 @@ systemd.user.sessionVariables = {
   QT_QPA_PLATFORMTHEME = "qt5ct";
   XDG_ICON_FALLBACK = "/etc/nixos/dotfiles/images/blankicon.png";
   QT_QPA_PLATFORM = "wayland;xcb";
-  SDL_VIDEODRIVER = "wayland;x11";
+  SDL_VIDEODRIVER = "wayland,x11";
   XDG_SESSION_TYPE = "wayland";
   GTK_USE_PORTAL = "0";
 };

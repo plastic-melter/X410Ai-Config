@@ -1,0 +1,3 @@
+[submodule "dotfiles/wallpapers"]
+	path = dotfiles/wallpapers
+	url = https://github.com/plastic-melter/wallpapers

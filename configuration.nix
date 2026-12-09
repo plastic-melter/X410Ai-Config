@@ -32,6 +32,19 @@ let
     '';
   });
 
+  # SK-8855 reset after suspend, to reapply senstivity and fix click buttons not working
+  tpSensitivity = 235;
+  tpSens = pkgs.writeShellScript "tp-sens" ''
+    shopt -s nullglob
+    # The HID node can take a moment to (re)appear after boot/resume/usbreset: wait up to 2s
+    for _ in {1..20}; do
+      files=( /sys/bus/hid/devices/*17EF:6009*/sensitivity )
+      (( ''${#files[@]} )) && break
+      sleep 0.1
+    done
+    for f in "''${files[@]}"; do echo ${toString tpSensitivity} > "$f"; done
+  '';
+
   # Allocate the dGPU to vfio-pci (for VM use) or leave it to PRIME offload (gaming, etc)
   gpu-vm = pkgs.writeShellApplication {
     name = "gpu-vm";
@@ -144,7 +157,7 @@ boot = {
       useOSProber = true;
       configurationLimit = 20;
       default = "saved"; # default to last-used boot entry
-      gfxmodeEfi = "2880x1800,1920x1200,auto"; # first mode the panel supports wins
+      gfxmodeEfi = "3072x1920,1920x1200,auto"; # GRUB tries these in order
       splashImage = null;
       theme = ./dotfiles/grub;
       extraConfig = ''
@@ -207,13 +220,8 @@ networking = {
   };
 };
 
-# Suspend-to-disk after 1h of sleep; rewrite trackpoint sensitivity after sleep
+# Suspend-to-disk after 1h of sleep
 systemd.sleep.settings.Sleep.HibernateDelaySec = "1h";
-powerManagement.resumeCommands = ''
-  for f in /sys/bus/hid/devices/*17EF:6009*/sensitivity; do
-    [ -e "$f" ] && echo 235 > "$f"
-  done
-'';
 
 # Make these files user-writeable so a waybar module can toggle them
 systemd.tmpfiles.rules = [
@@ -226,37 +234,28 @@ systemd.tmpfiles.rules = [
 ];
 
 systemd.services = {
+
+  # SK-8855 reset after suspend
+  trackpoint-reset.serviceConfig = {
+    Type = "oneshot";
+    ExecStartPre = "${pkgs.coreutils}/bin/sleep 0.5";
+    ExecStart = "${pkgs.usbutils}/bin/usbreset 17ef:6009";
+    ExecStartPost = tpSens; # reset puts the stick back at firmware-default sensitivity
+  };
+  trackpoint-sensitivity = {
+    wantedBy = [ "multi-user.target" "post-resume.target" ];
+    after = [ "post-resume.target" ];
+    serviceConfig = { Type = "oneshot"; ExecStart = tpSens; };
+  };
+
+  # Save boot time
   NetworkManager-wait-online.enable = false;
   "systemd-networkd-wait-online".enable = false;
+  
+  # VM lock manager
   libvirtd = {
     stopIfChanged = false;
     serviceConfig.LimitMEMLOCK = "infinity";
-  };
-
-  # Reset SK-8855 to revive trackpoint after EMI issues
-  trackpoint-reset = {
-    description = "USB bus reset of the SK-8855 (unsticks TrackPoint)";
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStartPre = "${pkgs.coreutils}/bin/sleep 0.5";
-      ExecStart = "${pkgs.usbutils}/bin/usbreset 17ef:6009";
-      #ExecPostStart = "...";
-    };
-  };
-
-  # Set SK-8855 sensitivity
-  trackpoint-sensitivity = {
-    description = "Set SK-8855 TrackPoint sensitivity";
-    wantedBy = [ "multi-user.target" "post-resume.target" ];
-    after = [ "post-resume.target" ];
-    serviceConfig = {
-      Type = "oneshot";
-      ExecStart = pkgs.writeShellScript "tp-sens" ''
-        for f in /sys/bus/hid/devices/*17EF:6009*/sensitivity; do
-          [ -e "$f" ] && echo 235 > "$f"
-        done
-      '';
-    };
   };
 
   # Read energy_uj as root and present a user-readable average over 2sec...
@@ -352,7 +351,6 @@ console = {
 # ============================================
 
 hardware = {
-  cpu.intel.npu.enable = true;
   nvidia = { # PRIME works great on P14sG6; can hot-switch the dGPU to VFIO for VMs any time in userspace
     modesetting.enable = true;
     open = true;
@@ -493,6 +491,9 @@ services = {
     };
   };
 
+  # Thunderbolt eGPU
+  hardware.bolt.enable = true;
+
   # Lid Switch Action (hyprlock will run first, still)
   logind.settings.Login = let
     lid = if canHibernate then "suspend-then-hibernate" else "suspend";
@@ -534,12 +535,6 @@ services = {
 
   # GNOME keyring
   gnome.gcr-ssh-agent.enable = true;
-
-  # Local AI
-  ollama = {
-    enable = true;
-    package = pkgs.ollama-cpu; # ...run on CPU with 96GB RAM for now... 8GB VRAM on the dGPU isn't much
-  };
 
   # Audio
   pulseaudio.enable = false;
@@ -632,8 +627,8 @@ services = {
     SUBSYSTEM=="hidraw", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="02a1", MODE="0666", GROUP="input"
     SUBSYSTEM=="usb", ATTRS{idVendor}=="045e", ATTRS{idProduct}=="02a1", MODE="0666", GROUP="input"
 
-    # Omega TC-08 DAQ
-    ATTRS{idVendor}=="0ce9", MODE="0660", TAG+="uaccess"
+    # Omega TC-08 (thermocouple DAQ) and PicoScope
+    SUBSYSTEM=="usb", ATTR{idVendor}=="0ce9", MODE="0660", TAG+="uaccess"
 
     # GCC adapter
     SUBSYSTEM=="usb", ATTRS{idVendor}=="057e", ATTRS{idProduct}=="0337", MODE="0666"
@@ -649,9 +644,6 @@ services = {
     KERNEL=="hidraw*", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="013*", MODE:="0666"
     SUBSYSTEMS=="usb", ATTRS{idVendor}=="1fc9", ATTRS{idProduct}=="013*", MODE:="0666"
 
-    # PicoScope
-    SUBSYSTEM=="usb", ATTR{idVendor}=="0ce9", MODE="0666"
-
     # STM32 flashing in DFU mode
     SUBSYSTEM=="usb", ATTRS{idVendor}=="0483", ATTRS{idProduct}=="df11", MODE="0666"
 
@@ -665,11 +657,11 @@ services = {
     SUBSYSTEM=="kvmfr", OWNER="joe", GROUP="kvm", MODE="0660"
   '';
 
-  # Printers/scanners: access to scanner
+  # Printers/scanners discovery: only enable briefly ad-hoc
   avahi = {
-    enable = true;
+    enable = false;
     nssmdns4 = true;
-    openFirewall = false; # !!! enable briefly only for printer discovery on LAN !!!
+    openFirewall = true;
   };
 };
 
@@ -719,6 +711,10 @@ programs = {
     shellAliases = {
       rm = "trash-put"; # system-wide safety
     };
+  };
+  git = {
+    enable = true;
+    config.safe.directory = [ "/etc/nixos" ];
   };
   dconf.enable = true;
   seahorse.enable = true;
@@ -901,7 +897,6 @@ environment.systemPackages = (with pkgs; [
   drm_info # dump info about drm devices, such as laptop panels
   file # determines file type/info
   foot # backup terminal in case wezterm is borked
-  git # distributed version control system
   htop # view resource usage
   id3v2 # view/edit mp3 metadata
   iftop # like htop but for network stuff

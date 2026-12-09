@@ -36,30 +36,11 @@
   hyprpicker = {
     name = "hyprpicker";
     genericName = "color-picker";
-    exec = "foot -e hyprpicker";
+    exec = "hyprpicker --autocopy --notify";
     icon = "/etc/nixos/dotfiles/images/picker.png";
-    terminal = true;
-    categories = [ "Utility" ];
-    comment = "Color picker tool from hyprwm";
-    type = "Application";
-  };
-  
-  radeontop = {
-    name = "GPU Monitor";
-    genericName = "radeontop";
-    exec = "foot -e radeontop";
-    icon = "/etc/nixos/dotfiles/images/gpu.png";
     terminal = false;
     categories = [ "Utility" ];
-    comment = "Radeon GPU monitor (TUI)";
-    type = "Application";
-  };
-  
-  zenmonitor = {
-    name = "Zenmonitor"; 
-    icon = "/etc/nixos/dotfiles/images/amd.png";
-    exec = "zenmonitor";
-    categories = [ "Utility" ];
+    comment = "Color picker tool from hyprwm";
     type = "Application";
   };
   
@@ -95,7 +76,7 @@
   
   htop = {
     name = "htop";
-    exec = "foot -w 1500x750-e htop";
+    exec = "wezterm start --always-new-process --class floating-wezterm-large -- htop";
     icon = "/etc/nixos/dotfiles/images/htop.png";
   };
   

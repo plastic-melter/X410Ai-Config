@@ -5,4 +5,5 @@ Backup and reproducible config for my personal [NixOS](https://nixos.org) system
 ![X210Ai and WIP-X410Ai](./.X410Ai-X210Ai.png)
 
 ## Config Stuff To-Do
-- local AI: CPU/dGPU/eGPU toggle
+- local AI test w/ TB eGPU
+- sshd (key-only login) setup

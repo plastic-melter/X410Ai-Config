@@ -2,9 +2,6 @@
 """
 powerinfo - dump every power-relevant knob on this machine in human-readable form.
 
-Targeted at a ThinkPad X210ai (Meteor Lake 185H iGPU + amdgpu eGPU), but everything
-is presence-checked, so it degrades gracefully on any box / missing subsystem.
-
 Most interesting reads (RAPL energy_uj, MSRs) are root-only:  doas python3 powerinfo.py
 For package C-state residency + MSR cross-check you also need the msr module:
     doas modprobe msr
